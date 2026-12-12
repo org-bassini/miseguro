@@ -52,6 +52,7 @@ begin
 
   return jsonb_build_object(
     'nombre', a.nombre,
+    'nombres', to_jsonb(a.nombres),
     'polizas', r,
     -- vehículos y coberturas (último mes con detalle de cada compañía)
     'vehiculos', (with ult as (select compania, max(periodo) per from reportes where tipo = 'coberturas' group by compania)

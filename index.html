@@ -150,6 +150,8 @@ const ESTADO_TXT = {"Gestionando reclamo": "Estamos gestionando el reclamo", "St
 /* WhatsApp a la oficina con el mensaje armado */
 const wa = txt => `https://wa.me/${OFICINA.wa}?text=${encodeURIComponent(txt)}`;
 let D = null, VISTA = "inicio";
+/* cómo se presenta en los mensajes a la oficina: nombre + cómo figura en la póliza */
+const yo = () => { const n = (D.nombres || [])[0]; return n && n !== D.nombre ? `${D.nombre} (${n})` : D.nombre; };
 
 /* ---------------- datos ---------------- */
 const EJEMPLO = {nombre: "Jorge Taarning", productores: {"SM:4308": "Arias", "EN:7162": "Bassini Jorge"},
@@ -269,8 +271,8 @@ function vPagos() {
         ${x.m ? `<div class="fila"><span>Forma de pago</span><b>${esc(x.m)}</b></div>` : ""}</div></div>`; }).join("")}
     <p class="tit">¿Cómo pago?</p>
     <div class="card"><p style="margin:0 0 12px">Escribinos y te mandamos el cupón o los datos para pagar. También podés adherir tus cuotas al débito automático.</p>
-      <a class="btn wa" target="_blank" rel="noopener" href="${wa(`Hola! Soy ${D.nombre}. Quiero pagar mis cuotas${venc >= 1000 ? ` (tengo ${pesos(venc)} vencidos)` : ""}. ¿Me pasan el cupón o los datos para pagar?`)}">${svg("contacto", 20)} Pedir cupón o datos de pago</a>
-      <a class="btn sec" style="margin-top:8px" target="_blank" rel="noopener" href="${wa(`Hola! Soy ${D.nombre}. Quiero adherir mis cuotas al débito automático.`)}">Adherir al débito automático</a></div>`);
+      <a class="btn wa" target="_blank" rel="noopener" href="${wa(`Hola! Soy ${yo()}. Quiero pagar mis cuotas${venc >= 1000 ? ` (tengo ${pesos(venc)} vencidos)` : ""}. ¿Me pasan el cupón o los datos para pagar?`)}">${svg("contacto", 20)} Pedir cupón o datos de pago</a>
+      <a class="btn sec" style="margin-top:8px" target="_blank" rel="noopener" href="${wa(`Hola! Soy ${yo()}. Quiero adherir mis cuotas al débito automático.`)}">Adherir al débito automático</a></div>`);
   enlazar();
 }
 function vSiniestros() {
@@ -293,7 +295,7 @@ function vSiniestros() {
 function vContacto() {
   const prods = [...new Set(Object.values(D.productores || {}))].filter(Boolean);
   marco(`<div class="card"><b style="font-size:17px">Organización Bassini</b><p class="note" style="margin:4px 0 12px">Somos tu productor de seguros, sin importar la compañía.${prods.length ? ` Te atiende: <b>${esc(prods.join(", "))}</b>.` : ""}</p>
-      <a class="btn wa" target="_blank" rel="noopener" href="${wa(`Hola! Soy ${D.nombre}. `)}">${svg("contacto", 20)} WhatsApp ${OFICINA.tel}</a>
+      <a class="btn wa" target="_blank" rel="noopener" href="${wa(`Hola! Soy ${yo()}. `)}">${svg("contacto", 20)} WhatsApp ${OFICINA.tel}</a>
       <div style="margin-top:10px"><div class="fila"><span>Mail</span><b><a href="mailto:${OFICINA.mail}">${OFICINA.mail}</a></b></div><div class="fila"><span>Oficina</span><b>${OFICINA.dir}</b></div></div></div>
     <p class="tit">Trámites</p>
     <div class="acc"><button data-tr="siniestro"><span class="ic">${svg("sin")}</span>Denunciar un siniestro</button>
@@ -315,15 +317,15 @@ function detallePol(p) {
       ${dd[0] && dd[0].m ? `<div class="fila"><span>Forma de pago</span><b>${esc(dd[0].m)}</b></div>` : ""}
       <div class="fila"><span>Cuotas vencidas</span><b style="color:${venc >= 1000 ? "var(--rojo)" : "var(--ok)"}">${venc >= 1000 ? pesos(venc) : "Al día"}</b></div>
       ${prod ? `<div class="fila"><span>Productor</span><b>${esc(prod)}</b></div>` : ""}</div>
-    <a class="btn wa" target="_blank" rel="noopener" href="${wa(`Hola! Soy ${D.nombre}. Necesito la póliza ${p.p} de ${p.cia} (${ramaLinda(p.r)}).`)}">Pedir la póliza o el certificado</a>
-    <a class="btn sec" style="margin-top:8px" target="_blank" rel="noopener" href="${wa(`Hola! Soy ${D.nombre}. Quiero hacer un cambio en la póliza ${p.p} de ${p.cia} (${ramaLinda(p.r)}): `)}">Pedir un cambio</a>
-    <a class="btn sec" style="margin-top:8px" target="_blank" rel="noopener" href="${wa(`Hola! Soy ${D.nombre}. Quiero denunciar un siniestro de la póliza ${p.p} de ${p.cia}${v ? ` (${[v.v, v.dom].filter(Boolean).join(" ")})` : ""}. Fecha y lugar: `)}">Denunciar un siniestro</a>
+    <a class="btn wa" target="_blank" rel="noopener" href="${wa(`Hola! Soy ${yo()}. Necesito la póliza ${p.p} de ${p.cia} (${ramaLinda(p.r)}).`)}">Pedir la póliza o el certificado</a>
+    <a class="btn sec" style="margin-top:8px" target="_blank" rel="noopener" href="${wa(`Hola! Soy ${yo()}. Quiero hacer un cambio en la póliza ${p.p} de ${p.cia} (${ramaLinda(p.r)}): `)}">Pedir un cambio</a>
+    <a class="btn sec" style="margin-top:8px" target="_blank" rel="noopener" href="${wa(`Hola! Soy ${yo()}. Quiero denunciar un siniestro de la póliza ${p.p} de ${p.cia}${v ? ` (${[v.v, v.dom].filter(Boolean).join(" ")})` : ""}. Fecha y lugar: `)}">Denunciar un siniestro</a>
     <button class="btn" data-cerrar style="margin-top:8px;background:none;color:var(--gris)">Cerrar</button>`);
 }
 /* trámites por WhatsApp */
 function tramite(k) {
-  const txt = {siniestro: `Hola! Soy ${D.nombre}. Quiero denunciar un siniestro.\n\n• Póliza o patente: \n• Fecha y hora: \n• Lugar: \n• ¿Qué pasó?: \n\nAhora les mando fotos.`,
-    cotizar: `Hola! Soy ${D.nombre}. Quiero pedir una cotización para: `, cambio: `Hola! Soy ${D.nombre}. Quiero hacer un cambio en mi póliza: `}[k];
+  const txt = {siniestro: `Hola! Soy ${yo()}. Quiero denunciar un siniestro.\n\n• Póliza o patente: \n• Fecha y hora: \n• Lugar: \n• ¿Qué pasó?: \n\nAhora les mando fotos.`,
+    cotizar: `Hola! Soy ${yo()}. Quiero pedir una cotización para: `, cambio: `Hola! Soy ${yo()}. Quiero hacer un cambio en mi póliza: `}[k];
   window.open(wa(txt), "_blank", "noopener");
 }
 function enlazar() {
