@@ -48,6 +48,10 @@ label.campo{display:block;font-size:13.5px;color:var(--gris);margin:12px 0 6px}
 .resu b{display:block;font-size:24px;font-weight:600;margin-top:2px}
 .alerta{display:flex;gap:12px;align-items:center;border-radius:var(--r);padding:14px 16px;margin-bottom:12px;color:#fff;background:var(--rojo);text-decoration:none;cursor:pointer}
 .alerta.ok{background:var(--ok)}.alerta small{display:block;opacity:.9}
+.docs{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.doc{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:0;border-radius:var(--r);box-shadow:var(--sombra);padding:12px 14px;font:inherit;color:var(--tinta);cursor:pointer}
+.doc .e{font-size:22px;flex:none}.doc .tx{flex:1;min-width:0}.doc .tx b{display:block;font-size:15px;font-weight:600}.doc .tx small{color:var(--gris);font-size:12.5px}
+.doc .ver{color:var(--bordo,#7C102C);font-weight:600;font-size:14px;flex:none}.doc.abriendo{opacity:.55}
 .acc{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .acc button{background:#fff;border:0;border-radius:var(--r);box-shadow:var(--sombra);padding:14px 8px;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px;font-weight:500;color:var(--tinta);cursor:pointer}
 .acc .ic{width:40px;height:40px;border-radius:12px;background:var(--rosa);display:flex;align-items:center;justify-content:center;color:var(--bordo)}
@@ -162,6 +166,8 @@ const EJEMPLO = {nombre: "Jorge Taarning", productores: {"SM:4308": "Arias", "EN
   vehiculos: [{cia: "Segurometal", p: "5458737", v: "Toyota Hilux", a: 2020, cb: "C9"}, {cia: "Segurometal", p: "5446027", v: "Volkswagen Gol Trend", a: 2015, cb: "C3"}],
   deuda: [{cia: "Segurometal", p: "5458737", r: "Automotor", v1: 59686, v2: 0, v3: 0, av: 59686, m: "Cupones", bien: "Toyota Hilux · VXT818"}],
   deuda_corte: "2026-12-10",
+  docs: [{cia: "Segurometal", p: "5458737", tipo: "certificado", path: "", fecha: "2026-12-01"}, {cia: "Segurometal", p: "5458737", tipo: "poliza", path: "", fecha: "2026-12-01"},
+    {cia: "Segurometal", p: "5458737", tipo: "cupon", path: "", fecha: "2026-12-01"}],
   siniestros: [{estado: "Espera respuesta", tipo: "RC / Sin responsabilidad", cia: "Segurometal", poliza: "5458737", nro: "872743", bien: "VXT818", fecha: "2026-11-26"}]};
 
 async function cargar() {
@@ -169,8 +175,31 @@ async function cargar() {
   const {data, error} = await sb.rpc("app_datos");
   if (error) throw error;
   if (!data) throw new Error("sin-acceso");
-  D = data; sb.rpc("app_ingreso").then(() => {}, () => {});
+  D = data;
+  /* documentos (PDF): si todavía no se corrió docs.sql, la app sigue andando sin ellos */
+  try { const r = await sb.rpc("app_docs_mios"); D.docs = r.error ? [] : r.data || []; } catch (e) { D.docs = []; }
+  sb.rpc("app_ingreso").then(() => {}, () => {});
 }
+
+/* ---------------- documentos (PDF que sube la oficina) ---------------- */
+const DOC_TXT = {poliza: "Póliza", certificado: "Certificado de cobertura", cupon: "Cupones de pago", endoso: "Endoso"};
+const DOC_IC = {poliza: "📄", certificado: "🪪", cupon: "🧾", endoso: "📝"};
+const DOC_ORD = ["certificado", "poliza", "cupon", "endoso"];
+const docsDe = (p, tipos) => (D.docs || []).filter(d => d.cia === p.cia && String(d.p) === String(p.p) && (!tipos || tipos.includes(d.tipo)))
+  .sort((a, b) => DOC_ORD.indexOf(a.tipo) - DOC_ORD.indexOf(b.tipo) || String(b.fecha).localeCompare(String(a.fecha)));
+/* p: si viene, se aclara de qué póliza es (en listas con varias pólizas) */
+const docBtn = (d, p) => `<button class="doc" data-doc="${esc(d.path)}"><span class="e">${DOC_IC[d.tipo] || "📄"}</span><span class="tx"><b>${p ? esc(bienTxt(p).split(" · ")[0] || ramaLinda(p.r)) : esc(DOC_TXT[d.tipo] || "Documento")}</b><small>${p ? esc(p.cia) + " · Póliza " + esc(p.p) : "Subido el " + fecha(new Date(d.fecha).toLocaleDateString("sv-SE")) + " · PDF"}</small></span><span class="ver">Ver</span></button>`;
+/* el último documento de un tipo de cada póliza vigente */
+const docsCon = tipo => polizasOrden().map(p => [p, docsDe(p, [tipo])[0]]).filter(x => x[1]);
+async function abrirDoc(path, btn) {
+  if (DEMO || !path) return alert("En la demostración no hay archivos. Con tu cuenta, acá se abre el PDF.");
+  const w = window.open("", "_blank"); if (btn) btn.classList.add("abriendo");
+  const {data, error} = await sb.storage.from("documentos").createSignedUrl(path, 600);
+  if (btn) btn.classList.remove("abriendo");
+  if (error || !data) { if (w) w.close(); return alert("No se pudo abrir el documento. Probá de nuevo o escribinos."); }
+  if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-doc]"); if (b) { e.preventDefault(); abrirDoc(b.dataset.doc, b); } });
 
 /* ---------------- pantallas ---------------- */
 function pantallaLogin(modo, aviso) {
@@ -249,6 +278,7 @@ function vInicio() {
     <div class="acc"><button data-tr="siniestro"><span class="ic">${svg("sin")}</span>Denunciar un siniestro</button>
       <button data-tr="cotizar"><span class="ic">${svg("cotizar")}</span>Pedir una cotización</button>
       <button data-tr="cambio"><span class="ic">${svg("cambio")}</span>Cambio en mi póliza</button></div>
+    ${docsCon("certificado").length ? `<p class="tit">Certificados de cobertura</p><div class="docs">${docsCon("certificado").map(([p, d]) => docBtn(d, p)).join("")}</div>` : ""}
     <p class="tit">Tus pólizas</p>${P.slice(0, 3).map(tarjetaPol).join("") || '<div class="card note">Todavía no hay pólizas cargadas.</div>'}
     ${P.length > 3 ? `<button class="btn sec" data-ir="polizas">Ver las ${P.length} pólizas</button>` : ""}`);
   enlazar();
@@ -269,6 +299,7 @@ function vPagos() {
         <div class="note">${esc(x.cia)} · Póliza ${esc(x.p)}${bienTxt(p) ? " · " + esc(bienTxt(p)) : ""}</div></div></div>
         <div style="margin-top:10px">${v >= 1000 ? `<div class="fila"><span>Vencido</span><b style="color:var(--rojo)">${pesos(v)}</b></div>` : ""}${(+x.av || 0) >= 1000 ? `<div class="fila"><span>Por vencer (30 días)</span><b>${pesos(x.av)}</b></div>` : ""}
         ${x.m ? `<div class="fila"><span>Forma de pago</span><b>${esc(x.m)}</b></div>` : ""}</div></div>`; }).join("")}
+    ${docsCon("cupon").length ? `<p class="tit">Tus cupones</p><div class="docs">${docsCon("cupon").map(([p, d]) => docBtn(d, p)).join("")}</div>` : ""}
     <p class="tit">¿Cómo pago?</p>
     <div class="card"><p style="margin:0 0 12px">Escribinos y te mandamos el cupón o los datos para pagar. También podés adherir tus cuotas al débito automático.</p>
       <a class="btn wa" target="_blank" rel="noopener" href="${wa(`Hola! Soy ${yo()}. Quiero pagar mis cuotas${venc >= 1000 ? ` (tengo ${pesos(venc)} vencidos)` : ""}. ¿Me pasan el cupón o los datos para pagar?`)}">${svg("contacto", 20)} Pedir cupón o datos de pago</a>
@@ -317,7 +348,8 @@ function detallePol(p) {
       ${dd[0] && dd[0].m ? `<div class="fila"><span>Forma de pago</span><b>${esc(dd[0].m)}</b></div>` : ""}
       <div class="fila"><span>Cuotas vencidas</span><b style="color:${venc >= 1000 ? "var(--rojo)" : "var(--ok)"}">${venc >= 1000 ? pesos(venc) : "Al día"}</b></div>
       ${prod ? `<div class="fila"><span>Productor</span><b>${esc(prod)}</b></div>` : ""}</div>
-    <a class="btn wa" target="_blank" rel="noopener" href="${wa(`Hola! Soy ${yo()}. Necesito la póliza ${p.p} de ${p.cia} (${ramaLinda(p.r)}).`)}">Pedir la póliza o el certificado</a>
+    ${docsDe(p).length ? `<p class="tit" style="margin-top:4px">Documentos</p><div class="docs">${docsDe(p).map(d => docBtn(d)).join("")}</div>` : ""}
+    <a class="btn ${docsDe(p).length ? "sec" : "wa"}" target="_blank" rel="noopener" href="${wa(`Hola! Soy ${yo()}. Necesito la póliza ${p.p} de ${p.cia} (${ramaLinda(p.r)}).`)}">${docsDe(p).length ? "Pedir otro documento" : "Pedir la póliza o el certificado"}</a>
     <a class="btn sec" style="margin-top:8px" target="_blank" rel="noopener" href="${wa(`Hola! Soy ${yo()}. Quiero hacer un cambio en la póliza ${p.p} de ${p.cia} (${ramaLinda(p.r)}): `)}">Pedir un cambio</a>
     <a class="btn sec" style="margin-top:8px" target="_blank" rel="noopener" href="${wa(`Hola! Soy ${yo()}. Quiero denunciar un siniestro de la póliza ${p.p} de ${p.cia}${v ? ` (${[v.v, v.dom].filter(Boolean).join(" ")})` : ""}. Fecha y lugar: `)}">Denunciar un siniestro</a>
     <button class="btn" data-cerrar style="margin-top:8px;background:none;color:var(--gris)">Cerrar</button>`);
